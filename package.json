@@ -1,0 +1,13 @@
+{
+  "name": "martinfarrellplannerdemo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive prototype: planner/diary for booking jobs, crews, payment highlight and A/L",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
