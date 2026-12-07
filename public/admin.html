@@ -129,7 +129,19 @@ svg.i{width:15px;height:15px;flex:none;vertical-align:-3px}
 .stat{background:var(--field);border-radius:7px;padding:10px 12px}
 .stat b{display:block;font-size:24px;font-weight:800;line-height:1.1}
 .stat span{font-size:12px;color:var(--mute);font-weight:600}
-.stat.pk b{color:#B5236F}
+.stat.payk b{color:#B5236F}
+.subs{display:grid;gap:6px}
+.subr{display:flex;gap:6px;align-items:center}
+.subr select{flex:1}
+.stp{display:inline-flex;align-items:center;border:1px solid #d6d8dc;border-radius:6px;overflow:hidden;background:#fff}
+.stp button{border:0;background:var(--grey-l);width:30px;height:32px;font-weight:800;font-size:15px}
+.stp input{width:44px;border:0;text-align:center;font-weight:700;height:32px;background:#fff}
+.sublist .tl b{min-width:70px}
+.wsub{display:block;font-size:11px;color:#0E7490;font-weight:700;margin-top:2px}
+.msub{font-size:10.5px;font-weight:700;color:#0E7490;margin-top:2px}
+.sg td.n,.sg th.n{text-align:center}
+.sg td.n a{cursor:pointer;font-weight:800;color:var(--ink)}
+.sg tfoot td{font-weight:800;background:var(--field)}
 .avail{display:flex;flex-wrap:wrap;gap:5px}
 .notes{width:100%;min-height:120px;border:1px solid #d6d8dc;border-radius:6px;padding:9px 10px;resize:vertical;line-height:1.5;background:#FFFDF6}
 
@@ -301,6 +313,9 @@ svg.i{width:15px;height:15px;flex:none;vertical-align:-3px}
   .mgrid .mh{padding:6px 3px;font-size:10px}
   .mc{min-height:70px;padding:4px}
   .ml{display:none}
+  .sg th,.sg td{padding:7px 4px;font-size:11px}
+  .sg th{font-size:9.5px;letter-spacing:0}
+  .sg td small{display:none}
   .stack-sm thead{display:none}
   .stack-sm tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}
   .stack-sm td{display:flex;gap:10px;border:0;padding:4px 14px}
@@ -358,7 +373,8 @@ const IC = {
   print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/>',
   alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   dl:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>', undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
-  note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h4"/>'
+  note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h4"/>',
+  cone:'<path d="M10 3h4l5 17H5z"/><path d="M8 10h8M6.8 15h10.4M3 21h18"/>'
 };
 const ic = (k,cls='i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]||''}</svg>`;
 
@@ -421,16 +437,17 @@ function render(){
 }
 
 function pPlanner(){
-  const views = [['day','Day'],['week','Week'],['month','Month'],['payment','Payment'],['leave','A/L &amp; Sick'+(S.absences.some(a=>a.pending)?' ('+S.absences.filter(a=>a.pending).length+')':'')]];
+  const views = [['day','Day'],['week','Week'],['month','Month'],['payment','Payment'],['subbies','Subbies'],['leave','A/L &amp; Sick'+(S.absences.some(a=>a.pending)?' ('+S.absences.filter(a=>a.pending).length+')':'')]];
   let period = '';
   if (V.view==='day') period = fLong(V.date);
-  else if (V.view==='week' || V.view==='leave'){ const m = monOf(V.date); period = `${fShort(m)} – ${fShort(add(m,6))} ${parse(add(m,6)).getFullYear()}`; }
+  else if (isWeekly()){ const m = monOf(V.date); period = `${fShort(m)} – ${fShort(add(m,6))} ${parse(add(m,6)).getFullYear()}`; }
   else { const d = parse(V.date); period = `${MON[d.getMonth()]} ${d.getFullYear()}`; }
   let body = '';
   if (V.view==='day') body = vDay();
   else if (V.view==='week') body = vWeek();
   else if (V.view==='month') body = vMonth();
   else if (V.view==='payment') body = vPayment();
+  else if (V.view==='subbies') body = vSubbies();
   else body = vLeave();
   return `
   <div class="ph"><div><h1>Planner</h1><p>Book jobs, assign crews and mark them when they go for payment</p></div><div class="sp"></div>
@@ -453,9 +470,10 @@ function pPlanner(){
   </div>
   ${body}`;
 }
+const isWeekly = () => V.view==='week' || V.view==='leave' || (V.view==='subbies' && V.sr!=='month');
 function step(n){
   if (V.view==='day') V.date = add(V.date, n);
-  else if (V.view==='week' || V.view==='leave') V.date = add(V.date, 7*n);
+  else if (isWeekly()) V.date = add(V.date, 7*n);
   else { const d = parse(V.date); d.setDate(1); d.setMonth(d.getMonth()+n); V.date = iso(d); }
   render();
 }
@@ -478,7 +496,7 @@ function jobRow(j){
   return `<div class="job s-${j.status}" style="--c:${c}">
     <div class="jt"><span class="tag" style="--c:${c}">${esc(j.type)}</span><span class="ttl">${hl(j, esc(j.area || j.type))}</span>${j.time?`<span class="time">${j.time}</span>`:''}<span class="sp"></span>${statusPill(j.status)}</div>
     ${line2 ? `<div class="jl">${hl(j, line2)}</div>` : ''}
-    <div class="jm">${j.equipment?`<span>${ic('truck')}${esc(j.equipment)}</span>`:''}${j.picw?`<span>${ic('user')}PICW ${esc(j.picw)}${j.picwPhone?` · <a href="tel:${esc(j.picwPhone.replace(/\s/g,''))}">${esc(j.picwPhone)}</a>`:''}</span>`:''}${j.division?`<span>${ic('pin')}${esc(j.division)}</span>`:''}</div>
+    <div class="jm">${j.equipment?`<span>${ic('truck')}${esc(j.equipment)}</span>`:''}${subsText(j)?`<span style="color:#0E7490;font-weight:700">${ic('cone')}Subbies: ${esc(subsText(j))}</span>`:''}${j.picw?`<span>${ic('user')}PICW ${esc(j.picw)}${j.picwPhone?` · <a href="tel:${esc(j.picwPhone.replace(/\s/g,''))}">${esc(j.picwPhone)}</a>`:''}</span>`:''}${j.division?`<span>${ic('pin')}${esc(j.division)}</span>`:''}</div>
     ${j.notes ? `<div class="jn">${esc(j.notes)}</div>` : ''}
     <div class="crew">${crew}</div>
     ${warns.length ? `<div class="warnbox" style="display:inline-block">${ic('alert')} ${warns.map(esc).join(' · ')}</div>` : ''}
@@ -521,8 +539,9 @@ function vDay(){
         <div class="stat"><b>${crewOut(d)}</b><span>People on jobs</span></div>
         <div class="stat"><b>${off.length}</b><span>Off (A/L / sick)</span></div>
         <div class="stat"><b>${live.filter(j=>j.status==='done').length}</b><span>Completed</span></div>
-        <div class="stat pk"><b>${paid}</b><span>Gone for payment</span></div>
+        <div class="stat payk"><b>${paid}</b><span>Gone for payment</span></div>
       </div></div></div>
+      ${subCard(d)}
       <div class="card"><h3>Available Crew<span class="sp"></span><small>${avail.length}</small></h3><div class="cb"><div class="avail">${avail.length ? avail.map(e => `<span class="chip plain">${esc(e.name)}</span>`).join('') : '<span class="nocrew">Everyone is booked or off</span>'}</div></div></div>
       <div class="card"><h3>${ic('note')}Day Notes</h3><div class="cb"><textarea class="notes" placeholder="Plant hire, crew totals, reminders..." onchange="S.notes['${d}']=this.value;save();toast('Day notes saved')">${esc(S.notes[d]||'')}</textarea></div></div>
     </div>
@@ -550,7 +569,7 @@ function vWeek(){
   return `<div class="week">${[0,1,2,3,4,5,6].map(o => {
     const d = add(m,o), js = jobsOn(d), off = absOn(d);
     return `<div class="wcol ${d===TODAY?'today':''}" data-date="${d}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropJob(event,'${d}')">
-      <div class="wh" onclick="V.date='${d}';V.view='day';render()"><b>${fShort(d)}</b><span>${allOn(d).length} jobs · ${crewsCount(d)} crews</span></div>
+      <div class="wh" onclick="V.date='${d}';V.view='day';render()"><b>${fShort(d)}</b><span>${allOn(d).length} jobs · ${crewsCount(d)} crews</span>${subLine(subsOn(d, passes)) ? `<span class="wsub">${subLine(subsOn(d, passes))}</span>` : ''}</div>
       <div class="wbody">${js.map(j => `<div class="wj s-${j.status}" style="--c:${TYPES[j.type]}" draggable="true" ondragstart="event.dataTransfer.setData('text','${j.id}')" onclick="openJob('${j.id}')">
           <b>${hl(j, esc(j.type)+' · '+esc(j.area))}</b>${j.cu?`<small>${hl(j,'CU '+esc(j.cu))}</small>`:''}
           <small>${j.crew.length ? j.crew.map(c => { const w = clash(j,c); return w ? `<span style="color:var(--red-d);font-weight:700" title="${esc(w)}">${esc(E(c).name)}</span>` : esc(E(c).name); }).join(', ') : '<span style="color:var(--red-d)">No crew</span>'}</small>
@@ -576,6 +595,7 @@ function vMonth(){
         <span class="dn">${parse(c).getDate()}</span>
         ${js.slice(0,4).map(j => `<div class="ml s-${j.status}"><span style="color:${TYPES[j.type]};font-weight:800">&#9679;</span> ${hl(j, esc(j.type)+' '+esc(j.area))}</div>`).join('')}
         ${js.length>4 ? `<div class="mmore">+${js.length-4} more</div>` : ''}
+        ${subLine(subsOn(c, passes)) ? `<div class="msub">${subLine(subsOn(c, passes))}</div>` : ''}
         ${off.length ? `<div class="moff">${off.length} off</div>` : ''}
       </div>`; }).join('')}</div>`;
 }
@@ -618,13 +638,88 @@ function vPayment(){
 function selAll(on, ids){ ids.split(',').filter(Boolean).forEach(id => on ? V.sel.add(id) : V.sel.delete(id)); render(); }
 function bulkPay(){ const n = V.sel.size; V.sel.forEach(id => { const j = S.jobs.find(x => x.id===id); if (j) j.status = 'payment'; }); V.sel.clear(); save(); render(); toast(`${n} jobs marked gone for payment`); }
 function exportCSV(){
-  const rows = [['Date','Client','Type','Area','CU','Crew','Materials','Plant','Status']].concat(
+  const rows = [['Date','Client','Type','Area','CU','Crew','Materials','Plant','Subbies','Status']].concat(
     S.jobs.filter(j => j.status==='done' || j.status==='payment').sort((a,b) => a.date.localeCompare(b.date))
-      .map(j => [j.date,j.client,j.type,j.area,j.cu,j.crew.map(c=>E(c).name).join('; '),j.materials,j.equipment,STATUS[j.status][0]]));
+      .map(j => [j.date,j.client,j.type,j.area,j.cu,j.crew.map(c=>E(c).name).join('; '),j.materials,j.equipment,subsText(j),STATUS[j.status][0]]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = 'planner-payment.csv'; a.click();
   toast('CSV exported');
 }
+
+/* ---------- subbies ---------- */
+const subLine = t => S.subbies.filter(x => t[x.id]).map(x => `${x.name} ${t[x.id]}`).join(' · ');
+function subCard(d){
+  const t = subsOn(d), list = S.subbies.filter(x => t[x.id]), total = list.reduce((n,x) => n + t[x.id], 0);
+  return `<div class="card"><h3>${ic('cone')}Subbies on Site<span class="sp"></span><small>${total}</small></h3>
+    <div class="sublist">${list.length ? list.map(x => `<div class="tl"><b>${esc(x.name)}</b><small style="flex:1">${esc(x.service)}</small><b style="min-width:0">${t[x.id]}</b></div>`).join('') : '<div class="empty" style="padding:14px">No subbies booked.</div>'}</div>
+    <div class="cb" style="padding-top:4px"><button class="btn outline sm" onclick="V.view='subbies';V.sr='week';render()">Week Summary</button></div></div>`;
+}
+function vSubbies(){
+  const monthly = V.sr==='month';
+  let cols, from, to;
+  if (!monthly){ const m = monOf(V.date); cols = [0,1,2,3,4,5,6].map(o => { const d = add(m,o); return { label:fShort(d), days:[d], day:d }; }); from = m; to = add(m,6); }
+  else {
+    const d = parse(V.date); from = iso(new Date(d.getFullYear(), d.getMonth(), 1)); to = iso(new Date(d.getFullYear(), d.getMonth()+1, 0));
+    cols = []; for (let w = monOf(from); w <= to; w = add(w,7)){ const days = [0,1,2,3,4,5,6].map(o => add(w,o)).filter(x => x>=from && x<=to); cols.push({ label:'Wk '+fShort(days[0]).slice(4), days, day:days[0] }); }
+  }
+  const cell = (sub, days) => days.reduce((n,d) => n + (subsOn(d, passes)[sub]||0), 0);
+  const daysOn = (sub) => { let n = 0; for (let d = from; d <= to; d = add(d,1)) if (subsOn(d, passes)[sub]) n++; return n; };
+  const grand = S.subbies.reduce((n,x) => n + cols.reduce((m,c) => m + cell(x.id, c.days), 0), 0);
+  const rows = S.jobs.filter(j => j.date>=from && j.date<=to && j.status!=='cancelled' && passes(j) && (j.subs||[]).some(x => x.qty>0)).sort((a,b) => a.date.localeCompare(b.date));
+  return `<div style="display:grid;gap:16px">
+  <div class="card"><h3>${ic('cone')}Subbies on Site<span class="sp"></span><small>${grand} in total</small><button class="btn xs" onclick="openSubbies()">Manage Subbies</button></h3>
+    <div class="fbar"><div class="seg">${[['week','Week'],['month','Month']].map(([k,l]) => `<button class="${(V.sr||'week')===k?'on':''}" onclick="V.sr='${k}';render()">${l}</button>`).join('')}</div><span class="sp"></span><button class="btn outline sm" onclick="exportSubs('${from}','${to}')">${ic('dl')}Export CSV</button></div>
+    <table class="tbl sg"><thead><tr><th>Subby</th>${cols.map(c => `<th class="n">${c.label}</th>`).join('')}<th class="n">Total</th>${monthly ? '<th class="n">Days on site</th>' : ''}</tr></thead><tbody>
+      ${S.subbies.map(x => { const tot = cols.reduce((m,c) => m + cell(x.id, c.days), 0);
+        return `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--mute)">${esc(x.service)}</small></td>${cols.map(c => { const v = cell(x.id, c.days); return `<td class="n">${v ? `<a onclick="V.date='${c.day}';V.view='${monthly?'week':'day'}';render()">${v}</a>` : '<span style="color:#c4c7cc">–</span>'}</td>`; }).join('')}<td class="n"><b>${tot}</b></td>${monthly ? `<td class="n">${daysOn(x.id)}</td>` : ''}</tr>`; }).join('')}
+    </tbody><tfoot><tr><td>Total</td>${cols.map(c => `<td class="n">${S.subbies.reduce((n,x) => n + cell(x.id, c.days), 0) || '–'}</td>`).join('')}<td class="n">${grand}</td>${monthly ? '<td></td>' : ''}</tr></tfoot></table>
+  </div>
+  <div class="card"><h3 class="darkh">Subby Bookings<span class="sp"></span><small>${rows.length} jobs</small></h3>
+    ${rows.length ? `<table class="tbl stack-sm"><thead><tr><th>Date</th><th>Job</th><th>CU No.</th><th>Subbies</th><th>Crew</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      ${rows.map(j => `<tr><td data-l="Date">${fShort(j.date)}</td><td data-l="Job"><b>${hl(j, esc(jobTitle(j)))}</b></td><td data-l="CU No.">${esc(j.cu)||'–'}</td><td data-l="Subbies"><b style="color:#0E7490">${esc(subsText(j))}</b></td>
+        <td data-l="Crew">${j.crew.map(c => esc(E(c).name)).join(', ')||'–'}</td><td data-l="Status">${statusPill(j.status)}</td>
+        <td data-l="Actions"><div class="stack"><button class="btn outline xs" onclick="openJob('${j.id}')">${ic('edit')}Edit</button><button class="btn outline xs" onclick="V.date='${j.date}';V.view='day';render()">${ic('cal')}Open Day</button></div></td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">No subbies booked in this period.</div>'}
+  </div></div>`;
+}
+function exportSubs(from, to){
+  const rows = [['Date','Job','CU','Subby','Number','Status']];
+  S.jobs.filter(j => j.date>=from && j.date<=to && j.status!=='cancelled' && passes(j)).sort((a,b) => a.date.localeCompare(b.date))
+    .forEach(j => (j.subs||[]).filter(x => x.qty>0).forEach(x => rows.push([j.date, jobTitle(j), j.cu, SB(x.sub).name, x.qty, STATUS[j.status][0]])));
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = `subbies-${from}-to-${to}.csv`; a.click();
+  toast('CSV exported');
+}
+let SBF = null;
+function openSubbies(){ SBF = JSON.parse(JSON.stringify(S.subbies)); drawSubbies(); }
+function drawSubbies(){
+  openModal(`<div class="modal"><h3>${ic('cone')}Manage Subbies<span class="sp"></span><button class="x" onclick="closeModal()">${ic('x')}</button></h3>
+    <div class="mbody"><table class="tbl"><thead><tr><th>Name</th><th>What they supply</th><th>Contact</th><th></th></tr></thead><tbody>
+      ${SBF.map((x,i) => `<tr><td><input class="inp" style="width:100%" value="${esc(x.name)}" oninput="SBF[${i}].name=this.value"></td><td><input class="inp" style="width:100%" value="${esc(x.service)}" oninput="SBF[${i}].service=this.value"></td><td><input class="inp" style="width:100%" value="${esc(x.contact)}" placeholder="Name / phone" oninput="SBF[${i}].contact=this.value"></td>
+        <td><button class="btn outline xs" onclick="delSubby(${i})">${ic('x')}Remove</button></td></tr>`).join('')}
+    </tbody></table>
+    <button class="addline" style="width:100%;margin:12px 0 0" onclick="SBF.push({id:'s'+(++S.sbseq),name:'',service:'Traffic management',contact:''});drawSubbies()">${ic('plus')}Add Subby</button></div>
+    <div class="mfoot"><button class="btn outline" onclick="closeModal()">Cancel</button><button class="btn red" onclick="saveSubbies()">${ic('check')}Save Subbies</button></div></div>`);
+}
+function delSubby(i){
+  const used = S.jobs.filter(j => (j.subs||[]).some(x => x.sub===SBF[i].id)).length;
+  if (used){ toast(`${SBF[i].name} is on ${used} booking${used>1?'s':''} – remove it from those first`); return; }
+  SBF.splice(i,1); drawSubbies();
+}
+function saveSubbies(){
+  if (SBF.some(x => !x.name.trim())){ toast('Every subby needs a name'); return; }
+  S.subbies = SBF.map(x => ({ ...x, name:x.name.trim() })); save(); closeModal(); render(); toast('Subbies saved');
+}
+/* booking form: subbies rows */
+function drawSubRows(){
+  const el = document.getElementById('f-subs'); if (!el) return;
+  el.innerHTML = `<div class="subs">${F.subs.map((x,i) => `<div class="subr">
+      <select class="inp" onchange="F.subs[${i}].sub=this.value">${S.subbies.map(b => `<option value="${b.id}" ${b.id===x.sub?'selected':''}>${esc(b.name)} – ${esc(b.service)}</option>`).join('')}</select>
+      <span class="stp"><button type="button" onclick="F.subs[${i}].qty=Math.max(1,F.subs[${i}].qty-1);drawSubRows()">−</button><input type="number" min="1" value="${x.qty}" onchange="F.subs[${i}].qty=Math.max(1,parseInt(this.value)||1)"><button type="button" onclick="F.subs[${i}].qty++;drawSubRows()">+</button></span>
+      <button type="button" class="btn outline xs" onclick="F.subs.splice(${i},1);drawSubRows()">${ic('x')}Remove</button></div>`).join('')}</div>
+    <div class="quick">${S.subbies.map(b => `<button type="button" onclick="addSubRow('${b.id}')">+ ${esc(b.name)}</button>`).join('')}</div>`;
+}
+function addSubRow(id){ const r = F.subs.find(x => x.sub===id); if (r) r.qty++; else F.subs.push({ sub:id, qty:1 }); drawSubRows(); }
 
 /* ---------- A/L & sick board ---------- */
 function vLeave(){
@@ -697,14 +792,14 @@ function drawJobPicker(date){
 function openJob(id, date, mode, cu){
   if (!id && !mode) { openBookChoice(date); return; }
   const j = id ? S.jobs.find(x => x.id===id) : null;
-  F = j ? JSON.parse(JSON.stringify(j)) : { id:null, date:date||V.date, client:'ESB', type:'Poling', area:'', division:'Finglas', cu:'', materials:'', equipment:'', picw:'', picwPhone:'', crew:[], notes:'', time:'07:30', status:'booked' };
+  F = j ? JSON.parse(JSON.stringify(j)) : { id:null, date:date||V.date, client:'ESB', type:'Poling', area:'', division:'Finglas', cu:'', materials:'', equipment:'', picw:'', picwPhone:'', crew:[], subs:[], notes:'', time:'07:30', status:'booked' };
   F._mode = j ? (allJobs().some(a => a.cu===j.cu) ? 'existing' : 'edit') : mode;
   const src = cu ? allJobs().find(a => a.cu===cu) : null;
   if (src && !j){
     F.cu = src.cu; F.division = src.div; F.materials = src.mat;
     const p = src.cu.split(' ').slice(1).join(' '); F.area = p ? p[0]+p.slice(1).toLowerCase() : '';
     const prev = S.jobs.filter(x => x.cu===src.cu).sort((x,y) => y.date.localeCompare(x.date))[0];
-    if (prev){ F.type = prev.type; F.client = prev.client; F.area = prev.area || F.area; F.equipment = prev.equipment; F.picw = prev.picw; F.picwPhone = prev.picwPhone; }
+    if (prev){ F.type = prev.type; F.client = prev.client; F.area = prev.area || F.area; F.equipment = prev.equipment; F.subs = JSON.parse(JSON.stringify(prev.subs||[])); F.picw = prev.picw; F.picwPhone = prev.picwPhone; }
   }
   const isNew = !j && mode==='new', isExisting = !j && mode==='existing';
   const opt = (arr, v) => arr.map(x => `<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
@@ -724,8 +819,9 @@ function openJob(id, date, mode, cu){
       <div class="f"><label>PICW (name / phone)</label><div style="display:flex;gap:6px"><input class="inp" id="f-picw" value="${esc(F.picw)}" placeholder="Name"><input class="inp" id="f-phone" value="${esc(F.picwPhone)}" placeholder="08x xxx xxxx"></div></div>
       <div class="f full"><label>Materials</label><input class="inp" id="f-mat" value="${esc(F.materials)}" placeholder="e.g. 1x262 2x45m 1x Stay">
         <div class="quick">${MATS.map(x => `<button type="button" onclick="appendTo('f-mat','${x}')">+ ${x}</button>`).join('')}</div></div>
-      <div class="f full"><label>Plant / Equipment</label><input class="inp" id="f-eq" value="${esc(F.equipment)}" placeholder="e.g. JCB + TM, TMC x2">
+      <div class="f full"><label>Plant / Equipment</label><input class="inp" id="f-eq" value="${esc(F.equipment)}" placeholder="e.g. JCB + TM, Vac">
         <div class="quick">${PLANT.map(x => `<button type="button" onclick="appendTo('f-eq','${x}',', ')">+ ${x}</button>`).join('')}</div></div>
+      <div class="f full"><label>Subbies (number on site)</label><div id="f-subs"></div></div>
       <div class="f full"><label>Crew <span id="f-crewn" style="font-weight:600;color:var(--mute)"></span></label><div id="f-picker"></div><div id="f-warn"></div></div>
       <div class="f full"><label>Notes</label><textarea class="inp" id="f-notes" placeholder="e.g. Concrete booked @ 2pm">${esc(F.notes)}</textarea></div>
       ${j ? `<div class="f"><label>Status</label><select class="inp" id="f-status">${Object.entries(STATUS).map(([k,[l]]) => `<option value="${k}" ${F.status===k?'selected':''}>${l}</option>`).join('')}</select></div>` : ''}
@@ -733,7 +829,8 @@ function openJob(id, date, mode, cu){
     <div class="mfoot">${j ? `<button class="btn outline" onclick="delJob('${j.id}')">${ic('x')}Delete Booking</button><span class="sp"></span>` : ''}
       <button class="btn outline" onclick="closeModal()">Cancel</button><button class="btn red" onclick="saveJob()">${ic('check')}${j ? 'Save Changes' : isNew ? 'Add Job &amp; Book' : 'Book Job'}</button></div>
   </div>`);
-  drawPicker();
+  F.subs = F.subs || [];
+  drawPicker(); drawSubRows();
 }
 function appendTo(id, v, sep=' '){ const el = document.getElementById(id); el.value = el.value.trim() ? el.value.trim()+sep+v : v; }
 function cuPicked(v){
@@ -789,7 +886,7 @@ function openCopy(id){
 function doCopy(id, copy){
   const j = S.jobs.find(x => x.id===id), d = document.getElementById('cp-date').value, keep = document.getElementById('cp-crew').checked;
   if (!d) return;
-  if (copy) S.jobs.push(Object.assign({}, j, { id:'j'+(++S.seq), date:d, status:'booked', crew: keep ? [...j.crew] : [] }));
+  if (copy) S.jobs.push(Object.assign({}, j, { id:'j'+(++S.seq), date:d, status:'booked', seen:[], subs:JSON.parse(JSON.stringify(j.subs||[])), crew: keep ? [...j.crew] : [] }));
   else { j.date = d; if (!keep) j.crew = []; }
   save(); closeModal(); render(); toast(`${copy?'Copied':'Moved'} to ${fShort(d)}`);
 }

@@ -25,7 +25,16 @@ const DIVS = ['Finglas','Portlaoise Dave','Kilkenny','Murphys'];
 const ABS = { al:'A/L', sick:'Sick', unpaid:'Unpaid', other:'Other' };
 const STATUS = { booked:['Booked','p-blue'], done:['Completed','p-green'], payment:['Gone for payment','p-pink'], cancelled:['Cancelled','p-grey'] };
 const MATS = ['1x219','1x260','1x262','1x263','1x315','1x Stay','2x Stay','1x 45m','2x 45m','1x 25m','1x 15m','1x Coiled','1x Class 3','1x 45m Earth'];
-const PLANT = ['JCB','TM','JCB + TM','TMC x2','GKTM x3','Traffic','Vac','2x Track'];
+const PLANT = ['JCB','TM','JCB + TM','Traffic','Vac','2x Track'];
+// Subcontractors ("subbies") booked per job with a number per day, e.g. GKTM x3
+const SUBBIES_DEFAULT = [
+  { id:'s1', name:'GKTM', service:'Traffic management', contact:'' },
+  { id:'s2', name:'CHM', service:'Traffic management', contact:'' },
+  { id:'s3', name:'TMC', service:'Traffic management', contact:'' }
+];
+const SB = id => (S.subbies||[]).find(x => x.id===id) || { name:'?', service:'' };
+const subsText = j => (j.subs||[]).filter(x => x.qty>0).map(x => `${SB(x.sub).name} x${x.qty}`).join(', ');
+const subsOn = (date, filter) => { const t = {}; S.jobs.filter(j => j.date===date && j.status!=='cancelled' && (!filter || filter(j))).forEach(j => (j.subs||[]).forEach(x => { t[x.sub] = (t[x.sub]||0) + (+x.qty||0); })); return t; };
 const APPJOBS = [
   {cu:'1344015 RATHVILLY', div:'Portlaoise Dave', mat:'2x262 1x260 1x219 2x stays 4x45m 1x15m'},
   {cu:'1344104 KILDANGAN', div:'Portlaoise Dave', mat:'1x262 2x45m'},
@@ -43,7 +52,7 @@ const APPJOBS = [
 
 const allJobs = () => APPJOBS.concat(S.extraJobs||[]);
 /* ---------- state ---------- */
-const KEY = 'mf-planner-v2';
+const KEY = 'mf-planner-v3';
 function seed(){
   const D = o => addWork(TODAY, o-2);
   let n = 0; const jobs = [];
@@ -92,10 +101,15 @@ function seed(){
   J(3,{type:'Switch Out', area:'Naas', equipment:'JCB, Traffic', picw:'Sean McGoldrick', picwPhone:'087 000 7781', crew:C('Conor','Pat'), status:'booked'});
   J(4,{type:'Poling', area:'Kilcock', cu:'1343025 KILCOCK', materials:'10x260 9x262 1x263 25x stays 2x45m 3x25m', equipment:'JCB + TM, GKTM x3', crew:C('Mia','Richard','Sophia','Lee'), status:'booked'});
   J(4,{type:'Poling', area:'Newcastle', cu:'134099 NEWCASTLE', materials:'1x315 1x262 4x stays 2x25m', crew:[], status:'booked'});
+  // pull subby numbers out of the plant text into their own list
+  const SUBN = { GKTM:'s1', CHM:'s2', TMC:'s3' };
+  jobs.forEach(j => { j.subs = []; j.equipment = j.equipment.replace(/,?\s*(GKTM|CHM|TMC) x(\d+)/g, (m, nm, q) => { j.subs.push({ sub:SUBN[nm], qty:+q }); return ''; }).replace(/^,\s*/,'').trim(); });
+  const addSub = (cu, sub, qty) => { const j = jobs.find(x => x.cu===cu); if (j) j.subs.push({ sub, qty }); };
+  addSub('1320573','s2',2); addSub('1331453','s2',1); addSub('1344015 RATHVILLY','s2',2); addSub('1333452','s2',1); addSub('1343089 BALBRIGGAN','s1',2); addSub('1343206 STRAFFAN','s2',1);
   // crew who have opened today's booking in the app
   jobs.filter(j => j.date===D(2) && j.crew.length>1).slice(0,3).forEach(j => j.seen = [j.crew[0]]);
   return {
-    jobs, seq:n, aseq:6,
+    jobs, seq:n, aseq:6, subbies:JSON.parse(JSON.stringify(SUBBIES_DEFAULT)), sbseq:3,
     absences:[
       {id:'a1', emp:C('Kieran')[0], type:'al', from:D(1), to:D(4), note:''},
       {id:'a2', emp:C('Eugene')[0], type:'sick', from:D(1), to:D(2), note:'Rang in sick'},
@@ -110,5 +124,6 @@ function seed(){
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || !S.jobs) S = seed();
+if (!S.subbies){ S.subbies = JSON.parse(JSON.stringify(SUBBIES_DEFAULT)); S.sbseq = 3; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const absOn = (date, emp) => S.absences.filter(a => a.from<=date && a.to>=date && (!emp || a.emp===emp));

@@ -312,6 +312,7 @@ function sJob(){
       <div class="ir"><label>Division</label><div>${esc(j.division) || '–'}</div></div>
       <div class="ir"><label>Materials</label><div>${esc(j.materials) || '–'}</div></div>
       <div class="ir"><label>Plant</label><div>${esc(j.equipment) || '–'}</div></div>
+      ${subsText(j) ? `<div class="ir"><label>Subbies</label><div>${esc(subsText(j))}</div></div>` : ''}
       <div class="ir"><label>PICW</label><div>${esc(j.picw) || '–'}${j.picwPhone ? `<br><a class="call" href="tel:${j.picwPhone.replace(/\s/g,'')}">${ic('phone','width:14px;height:14px')}${esc(j.picwPhone)}</a>` : ''}</div></div>
       ${j.notes ? `<div class="ir"><label>Notes</label><div>${esc(j.notes)}</div></div>` : ''}
     </div>
