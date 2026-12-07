@@ -253,7 +253,7 @@ const sub = (title, back) => `<div class="sh">${back ? `<button class="backbtn" 
 function go(s){ A.screen = s; A.sheet = null; render(); const c = document.querySelector('.content'); if (c) c.scrollTop = 0; }
 function render(){
   const el = document.getElementById('app');
-  const map = { schedule:sSchedule, job:sJob, timeoff:sTimeOff };
+  const map = { schedule:sSchedule, job:sJob, record:sRecord, timeoff:sTimeOff };
   el.innerHTML = (map[A.screen] || sSchedule)() + (A.sheet ? sheet() : '');
 }
 setInterval(() => { const t = document.getElementById('sbt'); if (t) t.textContent = now(); }, 15000);
@@ -294,7 +294,6 @@ function openJob(id, from){
 }
 function sJob(){
   const j = S.jobs.find(x => x.id===A.job); if (!j) return sSchedule();
-  const canComplete = j.status==='booked' && j.date<=TODAY;
   return `${sb()}${sub('Job Details', A.from)}<div class="content">
     ${j.status==='cancelled' ? `<div class="banner red">${ic('alert')}This job was cancelled by the office.</div>` : ''}
     ${j.status==='done' || j.status==='payment' ? `<div class="banner green">${ic('check')}Job completed.</div>` : ''}
@@ -311,10 +310,26 @@ function sJob(){
       ${j.notes ? `<div class="ir"><label>Notes</label><div>${esc(j.notes)}</div></div>` : ''}
     </div>
     <div class="info"><h4>Crew</h4><div class="ir"><div class="chips">${j.crew.map(c => `<span class="chip ${c===me?'me':''}"><i>${E(c).init}</i>${esc(E(c).name)}${c===me?' (You)':''}</span>`).join('')}</div></div></div>
-    ${canComplete ? `<div class="btnrow"><button class="b-green" onclick="completeJob('${j.id}')">${ic('check')}Mark Job Completed</button></div>` : ''}
+    <div class="btnrow"><button class="b-red" onclick="go('record')">${ic('note')}View Job</button></div>
   </div>${tabs('schedule')}`;
 }
-function completeJob(id){ const j = S.jobs.find(x => x.id===id); j.status = 'done'; persist(); render(); toast('Marked completed – the office can see it'); }
+function sRecord(){
+  const j = S.jobs.find(x => x.id===A.job); if (!j) return sSchedule();
+  const a = allJobs().find(x => x.cu===j.cu) || {};
+  const row = (l,v) => `<div class="ir"><label>${l}</label><div>${v || '<span style="color:var(--mute);font-weight:500">Not Provided</span>'}</div></div>`;
+  const docs = [['CU Works Order','PDF / Images',true],['Map / Site Drawing','PDF / PNG / JPG',true],['Road Opening License','PDF / Images',false],['Material Issue Slip','PDF / Images',true],['Preplanning','PDF / Images',false]];
+  return `${sb()}${sub('View Job','job')}<div class="content">
+    <div class="jhero" style="padding:14px 16px"><span class="tag">CU #${esc(j.cu || '–')}</span><p style="margin-top:8px">${ic('cal')}Date of Work: ${fDM(j.date)}</p></div>
+    <div class="info"><h4>Technical &amp; Specifications Details</h4>
+      ${row('CU Number', esc(j.cu))}${row('OMS Number','')}${row('Site Location', esc(j.area))}${row('Poling Division', esc(j.division || a.div))}
+      ${row('Scheduled Date', fDM(j.date))}${row('ESB Supervisor', esc(j.picw))}${row('Our Contract No.','')}${row('SUB Number','')}
+      ${row('Assigned Employees', esc(j.crew.map(c => E(c).name).join(', ')))}${row('Materials / Special Instructions', esc(j.materials || a.mat))}
+    </div>
+    <div class="info"><h4>Job Documents &amp; Attachments</h4>
+      ${docs.map(([n,t,up]) => `<div class="ir" style="align-items:center"><div><b style="display:block">${n}</b><small style="color:var(--mute);font-weight:500">File Type: ${t}</small></div>${up ? `<button class="b-green" style="flex:none;height:34px;padding:0 12px;border-radius:7px;font-size:12.5px;font-weight:700" onclick="toast('Opening ${n}')">Download</button>` : '<span style="flex:none;color:var(--mute);font-size:12.5px;font-weight:600">Not Uploaded</span>'}</div>`).join('')}
+    </div>
+  </div>`;
+}
 
 /* ---------- time off ---------- */
 function sTimeOff(){
