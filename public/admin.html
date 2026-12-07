@@ -332,6 +332,7 @@ svg.i{width:15px;height:15px;flex:none;vertical-align:-3px}
 <div id="modal" class="mback" hidden onclick="if(event.target===this)closeModal()"></div>
 <div id="toast" class="toast"></div>
 
+<script src="shared.js"></script>
 <script>
 /* ---------- icons ---------- */
 const IC = {
@@ -361,120 +362,12 @@ const IC = {
 };
 const ic = (k,cls='i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]||''}</svg>`;
 
-/* ---------- dates ---------- */
-const pad = n => String(n).padStart(2,'0');
-const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
-const add = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
-const TODAY = iso(new Date());
-const monOf = s => add(s, -((parse(s).getDay()+6)%7));
-const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const fLong = s => { const d=parse(s); return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
-const fShort = s => { const d=parse(s); return `${DOW[d.getDay()].slice(0,3)} ${d.getDate()} ${MON[d.getMonth()].slice(0,3)}`; };
-const fDM = s => { const d=parse(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; };
-const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-/* ---------- reference data ---------- */
-const EMP = ['Jimmy Roy','Donald','Jerick Solano','Conor','Pat','Mia Lee','Shannon Farrell','Eugene','Kieran Hobbs','Kathlyn','Darren','Richard Price','Sean','Dee Jay','Peter','Martin Mooney','Mathew Banawa','Luis Byrne','Colin McEvoy','Sophia Farrell','Lee Farrell','Gerard','Chris','Naven','Amy','Megan','Jeff','Gian']
-  .map((n,i) => ({ id:'e'+(i+1), name:n, init:n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase() }));
-const E = id => EMP.find(e => e.id===id) || {name:'?', init:'?'};
-const C = (...names) => names.map(n => (EMP.find(e => e.name.toLowerCase().startsWith(n.toLowerCase()))||{}).id).filter(Boolean);
-const TYPES = { 'Poling':'#C21F1F', 'Switch Out':'#2C64D8', 'Traffic':'#D9820B', 'Fibres':'#7A3FC4', 'Pots':'#0E8C8C', 'Plant Hire':'#178A5B', 'Other':'#6b7280' };
-const CLIENTS = ['ESB','KTL','Other'];
-const DIVS = ['Finglas','Portlaoise Dave','Kilkenny','Murphys'];
-const ABS = { al:'A/L', sick:'Sick', unpaid:'Unpaid', other:'Other' };
-const STATUS = { booked:['Booked','p-blue'], done:['Completed','p-green'], payment:['Gone for payment','p-pink'], cancelled:['Cancelled','p-grey'] };
-const MATS = ['1x219','1x260','1x262','1x263','1x315','1x Stay','2x Stay','1x 45m','2x 45m','1x 25m','1x 15m','1x Coiled','1x Class 3','1x 45m Earth'];
-const PLANT = ['JCB','TM','JCB + TM','TMC x2','GKTM x3','Traffic','Vac','2x Track'];
-const APPJOBS = [
-  {cu:'1344015 RATHVILLY', div:'Portlaoise Dave', mat:'2x262 1x260 1x219 2x stays 4x45m 1x15m'},
-  {cu:'1344104 KILDANGAN', div:'Portlaoise Dave', mat:'1x262 2x45m'},
-  {cu:'1338032 CHERRY ORCHARD', div:'Finglas', mat:'1x262 2x stays 25s copper'},
-  {cu:'1342710 LEIXLIP', div:'Finglas', mat:'1x219'},
-  {cu:'1340502 BALLYFERMOT', div:'Finglas', mat:'10x Class 3 6x219'},
-  {cu:'1343089 BALBRIGGAN', div:'Finglas', mat:'3x262 1x260 1x263 8x stays 2x45m 2x25m'},
-  {cu:'1343206 STRAFFAN', div:'Finglas', mat:'1x262 1x263 2x stay 1x15m'},
-  {cu:'1343025 KILCOCK', div:'Finglas', mat:'10x260 9x262 1x263 25x stays 2x45m 3x25m'},
-  {cu:'134099 NEWCASTLE', div:'Finglas', mat:'1x315 1x262 4x stays 2x25m'},
-  {cu:'1337566 BALBRIGGAN', div:'Finglas', mat:'2x263 4x stays 2x25m'},
-  {cu:'1333452', div:'Kilkenny', mat:''},
-  {cu:'1342261', div:'Portlaoise Dave', mat:''}
-];
-
-const allJobs = () => APPJOBS.concat(S.extraJobs||[]);
-/* ---------- state ---------- */
-const KEY = 'mf-planner-v1';
-function seed(){
-  const M = monOf(TODAY), D = o => add(M,o);
-  let n = 0; const jobs = [];
-  const J = (o,x) => jobs.push(Object.assign({ id:'j'+(++n), date:D(o), client:'ESB', type:'Poling', area:'', division:'Finglas', cu:'', materials:'', equipment:'', picw:'', picwPhone:'', crew:[], notes:'', time:'07:30', status:'booked' }, x));
-  // last week (completed, not yet gone for payment)
-  J(-4,{type:'Poling', area:'Kildare', division:'Portlaoise Dave', cu:'1336120', materials:'1x262 1x Stay 1x 25m', crew:C('Kathlyn','Darren'), status:'done'});
-  J(-4,{type:'Switch Out', area:'Tullamore', division:'Portlaoise Dave', cu:'1335477', equipment:'JCB + TM', materials:'1x Class 3', picw:'Martin Walsh', picwPhone:'087 000 1122', crew:C('Richard','Sean'), status:'done'});
-  J(-3,{type:'Traffic', area:'Kilkenny', division:'Kilkenny', cu:'1333452', picw:'James Tobin', picwPhone:'086 000 4471', crew:C('Donald','Jerick'), status:'done'});
-  J(-3,{type:'Poling', area:'Finglas', cu:'1337566 BALBRIGGAN', materials:'2x263 4x stays 2x25m', crew:C('Mia','Shannon'), status:'payment'});
-  J(-3,{type:'Fibres', area:'Lucan', equipment:'TM', picw:'Karl Nolan', picwPhone:'085 000 3390', crew:C('Amy'), status:'done'});
-  // Monday (from the March diary page)
-  J(0,{type:'Traffic', area:'Dublin', cu:'1315144', picw:'Mark Nicholson', picwPhone:'087 000 2210', crew:C('Mia','Sophia'), status:'cancelled', time:'07:00'});
-  J(0,{type:'Switch Out', area:'Dublin', cu:'1310296', equipment:'JCB + TM, TMC x2', picw:'Alex Paraschiv', picwPhone:'083 000 5521', crew:C('Jimmy'), status:'payment', time:'07:00'});
-  J(0,{type:'Traffic', area:'Kilkenny', division:'Kilkenny', cu:'1319981', picw:'James Tobin', picwPhone:'086 000 4471', crew:C('Donald','Jerick'), status:'payment'});
-  J(0,{type:'Fibres', area:'Dublin', equipment:'TM', picw:'Karl Nolan', picwPhone:'085 000 3390', crew:C('Amy'), status:'payment'});
-  J(0,{type:'Pots', area:'Ballyfermot', equipment:'TMC x2', notes:'Concrete arrived 11:40, booked @ 2pm – Peter', crew:C('Dee Jay','Peter'), status:'done'});
-  J(0,{type:'Poling', area:'Clondalkin', cu:'1320671', materials:'1x219 1x Coiled', crew:C('Conor','Pat'), status:'payment'});
-  J(0,{type:'Poling', area:'Celbridge', cu:'1324709', materials:'1x219 1x 15m', equipment:'TM', crew:C('Mia','Shannon'), status:'payment'});
-  J(0,{type:'Switch Out', area:'Naas – Danore', equipment:'Traffic, JCB', crew:[], status:'cancelled'});
-  J(0,{type:'Poling', area:'Naas', cu:'1320573', materials:'1x262 2x 45m 1x Stay', crew:C('Eugene','Kieran'), status:'payment'});
-  J(0,{type:'Poling', area:'Portlaoise', division:'Portlaoise Dave', cu:'1315980', materials:'1x219 1x Coiled', crew:C('Kathlyn','Darren'), status:'payment'});
-  J(0,{type:'Poling', area:'Monasterevin', division:'Portlaoise Dave', cu:'1314791', materials:'1x315 2x Stay 1x 25m', crew:C('Richard','Sean'), status:'payment'});
-  J(0,{type:'Poling', area:'Monasterevin', division:'Portlaoise Dave', cu:'1308550', materials:'1x262 1x260 2x Stay 2x 45m', crew:C('Richard','Sean'), status:'payment', time:'13:00'});
-  // Tuesday (from the June diary page)
-  J(1,{type:'Switch Out', area:'Dublin – Drumree', cu:'1309294', equipment:'JCB + TM, GKTM x3', materials:'1x Class 3', crew:C('Sean','Pat'), status:'payment', time:'07:00'});
-  J(1,{type:'Switch Out', area:'Straffan', materials:'2x Stay', picw:'Sean McGoldrick', picwPhone:'087 000 7781', crew:C('Sean','Pat'), status:'payment', time:'12:30'});
-  J(1,{type:'Poling', area:'Cullahill, Portlaoise', division:'Portlaoise Dave', cu:'1331453', materials:'1x262 2x Stay 2x 45m', crew:C('Gian','Conor'), status:'payment'});
-  J(1,{type:'Switch Out', area:'Portlaoise – Brakelane', division:'Portlaoise Dave', cu:'F0912831', equipment:'JCB, Traffic, Vac', picw:'Martin Walsh', picwPhone:'087 000 1122', crew:C('Darren','Donald','Peter','Jerick','Jeff'), status:'done'});
-  J(1,{type:'Switch Out', area:'Killeigh, Portlaoise', division:'Portlaoise Dave', cu:'1314771', equipment:'JCB, Traffic', materials:'1x262', notes:'260 spar keg', picw:'Adrienne Farrell', picwPhone:'089 000 6634', crew:C('Richard','Amy'), status:'payment'});
-  J(1,{type:'Poling', area:'Blessington', cu:'1329038', materials:'1x260 1x Stay 1x 25m', crew:C('Naven','Kathlyn'), status:'payment'});
-  J(1,{type:'Switch Out', area:'Naas – Saggart', cu:'1323199', equipment:'JCB, Traffic, GKTM x3', materials:'2x Class 3', crew:C('Mia','Shannon'), status:'done'});
-  J(1,{type:'Switch Out', area:'Portlaoise', division:'Portlaoise Dave', materials:'1x 45m Earth', picw:'Kerran Kelly', picwPhone:'086 000 9902', crew:C('Colin','Luis'), status:'payment'});
-  J(1,{type:'Switch Out', area:'Athy Road', division:'Portlaoise Dave', cu:'9018 33143', equipment:'JCB + TM, GKTM x3', materials:'1x260 1x Stay', notes:'Busy main road – Athy Road', crew:C('Megan','Shannon','Peter'), status:'payment'});
-  J(1,{client:'KTL', type:'Plant Hire', area:'Athlone', division:'', equipment:'2x Track', crew:C('Martin'), status:'done'});
-  // Wednesday (today) – jobs from the Jobs list
-  J(2,{type:'Poling', area:'Rathvilly', division:'Portlaoise Dave', cu:'1344015 RATHVILLY', materials:'2x262 1x260 1x219 2x stays 4x45m 1x15m', equipment:'JCB + TM', crew:C('Kathlyn','Darren'), status:'booked'});
-  J(2,{type:'Poling', area:'Kildangan', division:'Portlaoise Dave', cu:'1344104 KILDANGAN', materials:'1x262 2x45m', crew:C('Richard','Sean','Kieran'), status:'booked'});
-  J(2,{type:'Poling', area:'Cherry Orchard', cu:'1338032 CHERRY ORCHARD', materials:'1x262 2x stays 25s copper', crew:C('Martin','Jeff'), status:'done', time:'07:00'});
-  J(2,{type:'Poling', area:'Leixlip', cu:'1342710 LEIXLIP', materials:'1x219', crew:C('Conor','Pat'), status:'booked'});
-  J(2,{type:'Switch Out', area:'Ballyfermot', cu:'1340502 BALLYFERMOT', materials:'10x Class 3 6x219', equipment:'TMC x2', picw:'Alex Paraschiv', picwPhone:'083 000 5521', crew:C('Jimmy','Dee Jay'), status:'booked'});
-  J(2,{type:'Traffic', area:'Kilkenny', division:'Kilkenny', cu:'1333452', picw:'James Tobin', picwPhone:'086 000 4471', crew:C('Donald','Jerick'), status:'booked'});
-  J(2,{client:'KTL', type:'Plant Hire', area:'Portlaoise', division:'', equipment:'1x JCB', crew:C('Lee'), status:'booked'});
-  // Thursday / Friday – booked ahead
-  J(3,{type:'Poling', area:'Balbriggan', cu:'1343089 BALBRIGGAN', materials:'3x262 1x260 1x263 8x stays 2x45m 2x25m', equipment:'JCB + TM', crew:C('Mia','Shannon'), status:'booked'});
-  J(3,{type:'Poling', area:'Straffan', cu:'1343206 STRAFFAN', materials:'1x262 1x263 2x stay 1x15m', crew:C('Richard','Sean'), status:'booked'});
-  J(3,{type:'Switch Out', area:'Naas', equipment:'JCB, Traffic', picw:'Sean McGoldrick', picwPhone:'087 000 7781', crew:C('Conor','Pat'), status:'booked'});
-  J(4,{type:'Poling', area:'Kilcock', cu:'1343025 KILCOCK', materials:'10x260 9x262 1x263 25x stays 2x45m 3x25m', equipment:'JCB + TM, GKTM x3', crew:C('Mia','Richard','Sophia','Lee'), status:'booked'});
-  J(4,{type:'Poling', area:'Newcastle', cu:'134099 NEWCASTLE', materials:'1x315 1x262 4x stays 2x25m', crew:[], status:'booked'});
-  return {
-    jobs, seq:n, aseq:5,
-    absences:[
-      {id:'a1', emp:C('Kieran')[0], type:'al', from:D(1), to:D(4), note:''},
-      {id:'a2', emp:C('Eugene')[0], type:'sick', from:D(1), to:D(2), note:'Rang in sick'},
-      {id:'a3', emp:C('Gerard')[0], type:'unpaid', from:D(2), to:D(2), note:''},
-      {id:'a4', emp:C('Chris')[0], type:'al', from:D(0), to:D(4), note:'Week off'},
-      {id:'a5', emp:C('Gian')[0], type:'al', from:D(4), to:D(4), note:''}
-    ],
-    notes:{ [D(1)]:'Total 3 crews\nKTL Athlone 2x track – Martin\nPortlaoise 1x JCB', [D(2)]:'KTL Portlaoise 1x JCB – Lee\nCheck materials for Kilcock Friday' }
-  };
-}
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
-if (!S || !S.jobs) S = seed();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+/* shared data, seed and storage live in shared.js */
 function resetDemo(){ if(!confirm('Reset the planner back to the demo data?')) return; S = seed(); save(); V.sel.clear(); render(); toast('Demo data reset'); }
 
 let V = { page:'planner', view:'day', date:TODAY, client:'all', q:'', pay:'done', sel:new Set(), groups:{main:true, manage:false} };
 
 /* ---------- helpers ---------- */
-const absOn = (date, emp) => S.absences.filter(a => a.from<=date && a.to>=date && (!emp || a.emp===emp));
 const jobsOn = date => S.jobs.filter(j => j.date===date && passes(j)).sort((a,b) => (a.client>b.client?1:a.client<b.client?-1:0) || a.time.localeCompare(b.time));
 const allOn = date => S.jobs.filter(j => j.date===date && j.status!=='cancelled');
 function passes(j){
@@ -528,7 +421,7 @@ function render(){
 }
 
 function pPlanner(){
-  const views = [['day','Day'],['week','Week'],['month','Month'],['payment','Payment'],['leave','A/L &amp; Sick']];
+  const views = [['day','Day'],['week','Week'],['month','Month'],['payment','Payment'],['leave','A/L &amp; Sick'+(S.absences.some(a=>a.pending)?' ('+S.absences.filter(a=>a.pending).length+')':'')]];
   let period = '';
   if (V.view==='day') period = fLong(V.date);
   else if (V.view==='week' || V.view==='leave'){ const m = monOf(V.date); period = `${fShort(m)} – ${fShort(add(m,6))} ${parse(add(m,6)).getFullYear()}`; }
@@ -570,7 +463,7 @@ function step(n){
 /* ---------- day view ---------- */
 function jobRow(j){
   const c = TYPES[j.type] || '#888';
-  const crew = j.crew.length ? j.crew.map(id => { const w = clash(j,id); return `<span class="chip ${w?'warn':''}" title="${esc(w)}"><i>${E(id).init}</i>${esc(E(id).name)}${w?ic('alert'):''}</span>`; }).join('') : `<span class="nocrew">No crew assigned</span>`;
+  const crew = j.crew.length ? j.crew.map(id => { const w = clash(j,id); return `<span class="chip ${w?'warn':''}" title="${esc(w || ((j.seen||[]).includes(id) ? 'Seen in the crew app' : 'Not opened in the crew app yet'))}"><i>${E(id).init}</i>${esc(E(id).name)}${w?ic('alert'):''}${(j.seen||[]).includes(id) ? `<span style="color:var(--green);display:inline-flex">${ic('check')}</span>` : ''}</span>`; }).join('') : `<span class="nocrew">No crew assigned</span>`;
   const warns = j.status!=='cancelled' ? j.crew.map(id => clash(j,id)).filter(Boolean) : [];
   const line2 = [j.cu ? 'CU '+esc(j.cu) : '', esc(j.materials)].filter(Boolean).join(' · ');
   const btns = [];
@@ -611,8 +504,8 @@ function vDay(){
       </div>
       <div class="card">
         <h3 class="darkh">A/L · Sick · Unpaid<span class="sp"></span><small>${off.length} off</small></h3>
-        <div class="al-list">${off.length ? off.map(a => `<div class="alr"><b>${esc(E(a.emp).name)}</b><span class="pill a-${a.type}">${ABS[a.type]}</span><small>${a.from===a.to ? 'Today only' : fShort(a.from)+' – '+fShort(a.to)}${a.note?' · '+esc(a.note):''}</small><span class="sp"></span>
-          <button class="btn outline xs" onclick="openAbsence('${a.id}')">${ic('edit')}Edit</button><button class="btn outline xs" onclick="delAbsence('${a.id}')">${ic('x')}Remove</button></div>`).join('') : `<div class="empty" style="padding:14px">Nobody off on this day.</div>`}</div>
+        <div class="al-list">${off.length ? off.map(a => `<div class="alr"><b>${esc(E(a.emp).name)}</b>${absPill(a)}<small>${a.from===a.to ? 'Today only' : fShort(a.from)+' – '+fShort(a.to)}${a.note?' · '+esc(a.note):''}</small><span class="sp"></span>
+          ${a.pending ? `<button class="btn green xs" onclick="approveAbs('${a.id}')">${ic('check')}Approve</button><button class="btn outline xs" onclick="declineAbs('${a.id}')">${ic('x')}Decline</button>` : `<button class="btn outline xs" onclick="openAbsence('${a.id}')">${ic('edit')}Edit</button><button class="btn outline xs" onclick="delAbsence('${a.id}')">${ic('x')}Remove</button>`}</div>`).join('') : `<div class="empty" style="padding:14px">Nobody off on this day.</div>`}</div>
         <div class="al-add">
           <select class="inp" id="qa-emp"><option value="">Employee...</option>${EMP.filter(e => !offIds.has(e.id)).map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select>
           <select class="inp" id="qa-type" style="flex:0 1 110px">${Object.entries(ABS).map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select>
@@ -646,6 +539,9 @@ function quickAbsence(d){
   S.absences.push({ id:'a'+(++S.aseq), emp, type:document.getElementById('qa-type').value, from:d, to:d, note:document.getElementById('qa-note').value.trim() });
   save(); render(); toast(`${E(emp).name} added as ${ABS[S.absences.at(-1).type]}`);
 }
+const absPill = a => `<span class="pill a-${a.type}">${ABS[a.type]}</span>${a.pending ? ' <span class="pill p-amber">Requested in app</span>' : ''}`;
+function approveAbs(id){ const a = S.absences.find(x => x.id===id); delete a.pending; save(); render(); toast(`${E(a.emp).name}'s ${ABS[a.type]} approved`); }
+function declineAbs(id){ const a = S.absences.find(x => x.id===id); S.absences = S.absences.filter(x => x.id!==id); save(); render(); toast(`${E(a.emp).name}'s request declined`); }
 function delAbsence(id){ const a = S.absences.find(x => x.id===id); S.absences = S.absences.filter(x => x.id!==id); save(); closeModal(); render(); toast(`${E(a.emp).name} removed from A/L / Sick`); }
 
 /* ---------- week view ---------- */
@@ -734,7 +630,13 @@ function exportCSV(){
 function vLeave(){
   const m = monOf(V.date), days = [0,1,2,3,4,5,6].map(o => add(m,o));
   const weekAbs = S.absences.filter(a => a.to>=m && a.from<=add(m,6)).sort((a,b) => a.from.localeCompare(b.from));
+  const reqs = S.absences.filter(a => a.pending).sort((a,b) => a.from.localeCompare(b.from));
   return `<div style="display:grid;gap:16px">
+  ${reqs.length ? `<div class="card"><h3>A/L Requests from the App<span class="sp"></span><small>${reqs.length} waiting</small></h3>
+    <table class="tbl stack-sm"><thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Note</th><th>Actions</th></tr></thead><tbody>
+    ${reqs.map(a => `<tr><td data-l="Employee"><b>${esc(E(a.emp).name)}</b></td><td data-l="Type"><span class="pill a-${a.type}">${ABS[a.type]}</span></td><td data-l="From">${fShort(a.from)}</td><td data-l="To">${fShort(a.to)}</td><td data-l="Note">${esc(a.note)||'–'}</td>
+      <td data-l="Actions"><div class="stack"><button class="btn green xs" onclick="approveAbs('${a.id}')">${ic('check')}Approve</button><button class="btn outline xs" onclick="declineAbs('${a.id}')">${ic('x')}Decline</button></div></td></tr>`).join('')}
+    </tbody></table></div>` : ''}
   <div class="card">
     <h3>Crew Availability<span class="sp"></span><small>${fShort(m)} – ${fShort(add(m,6))}</small></h3>
     <div class="lgwrap"><table class="lg"><thead><tr><th style="width:150px;padding-left:14px">Employee</th>${days.map(d => `<th class="${d===TODAY?'t':''}">${fShort(d)}</th>`).join('')}</tr></thead><tbody>
@@ -752,8 +654,8 @@ function vLeave(){
   <div class="card">
     <h3 class="darkh">A/L · Sick · Unpaid this week<span class="sp"></span><button class="btn xs" onclick="openAbsence()">${ic('plus')}Add A/L / Sick</button></h3>
     ${weekAbs.length ? `<table class="tbl stack-sm"><thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Note</th><th>Actions</th></tr></thead><tbody>
-      ${weekAbs.map(a => `<tr><td data-l="Employee"><b>${esc(E(a.emp).name)}</b></td><td data-l="Type"><span class="pill a-${a.type}">${ABS[a.type]}</span></td><td data-l="From">${fShort(a.from)}</td><td data-l="To">${fShort(a.to)}</td><td data-l="Days">${Math.round((parse(a.to)-parse(a.from))/864e5)+1}</td><td data-l="Note">${esc(a.note)||'–'}</td>
-        <td data-l="Actions"><div class="stack"><button class="btn outline xs" onclick="openAbsence('${a.id}')">${ic('edit')}Edit</button><button class="btn outline xs" onclick="delAbsence('${a.id}')">${ic('x')}Remove</button></div></td></tr>`).join('')}
+      ${weekAbs.map(a => `<tr><td data-l="Employee"><b>${esc(E(a.emp).name)}</b></td><td data-l="Type">${absPill(a)}</td><td data-l="From">${fShort(a.from)}</td><td data-l="To">${fShort(a.to)}</td><td data-l="Days">${Math.round((parse(a.to)-parse(a.from))/864e5)+1}</td><td data-l="Note">${esc(a.note)||'–'}</td>
+        <td data-l="Actions"><div class="stack">${a.pending ? `<button class="btn green xs" onclick="approveAbs('${a.id}')">${ic('check')}Approve</button><button class="btn outline xs" onclick="declineAbs('${a.id}')">${ic('x')}Decline</button>` : `<button class="btn outline xs" onclick="openAbsence('${a.id}')">${ic('edit')}Edit</button><button class="btn outline xs" onclick="delAbsence('${a.id}')">${ic('x')}Remove</button>`}</div></td></tr>`).join('')}
     </tbody></table>` : `<div class="empty">Nobody off this week.</div>`}
   </div></div>`;
 }
@@ -947,7 +849,7 @@ function pDashboard(){
       ${live.map(j => `<div class="tl"><span class="tag" style="--c:${TYPES[j.type]}">${esc(j.type)}</span><div><b>${hl(j, esc(j.area))}</b><small>${j.cu?'CU '+esc(j.cu)+' · ':''}${j.crew.map(c=>esc(E(c).name)).join(', ')||'No crew'}</small></div><span class="sp"></span>${statusPill(j.status)}</div>`).join('') || '<div class="empty">Nothing booked today.</div>'}
     </div>
     <div style="display:grid;gap:16px">
-      <div class="card"><h3 class="darkh">Off Today</h3>${off.map(a => `<div class="tl"><b>${esc(E(a.emp).name)}</b><span class="sp"></span><span class="pill a-${a.type}">${ABS[a.type]}</span></div>`).join('') || '<div class="empty">Nobody off.</div>'}</div>
+      <div class="card"><h3 class="darkh">Off Today</h3>${off.map(a => `<div class="tl"><b>${esc(E(a.emp).name)}</b><span class="sp"></span>${absPill(a)}</div>`).join('') || '<div class="empty">Nobody off.</div>'}</div>
       <div class="card"><h3>Waiting for Payment<span class="sp"></span><button class="btn xs" onclick="V.view='payment';V.pay='done';go('planner')">View all</button></h3>
         ${waiting.slice(0,6).map(j => `<div class="tl"><div><b>${esc(jobTitle(j))}</b><small>${fShort(j.date)}${j.cu?' · CU '+esc(j.cu):''}</small></div><span class="sp"></span><button class="btn pink xs" onclick="setStatus('${j.id}','payment')">Gone for Payment</button></div>`).join('') || '<div class="empty">All caught up.</div>'}</div>
     </div>
@@ -967,6 +869,7 @@ function pJobs(){
 }
 function bookFromJob(cu){ go('planner'); openJob(null, V.date, 'existing', cu); }
 
+window.addEventListener('storage', e => { if (e.key===KEY){ try { S = JSON.parse(e.newValue) || S; } catch(_){} render(); } });
 render();
 </script>
 </body>
